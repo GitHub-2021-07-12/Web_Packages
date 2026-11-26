@@ -1,5 +1,7 @@
 import * as PathManager from 'path';
 
+import {Db} from '/$/Packages/Generic/Bun/Db/Db.js';
+
 import {ObjectManager} from '/$/Packages/Generic/Js/ObjectManager/ObjectManager.js';
 
 
@@ -18,6 +20,22 @@ export class Server {
         empty: new Response(),
         error: new Response(null, {status: 500}),
         notModified: new Response(null, {status: 304}),
+    };
+
+    static _restMethods = {
+        auth: {
+            logIn([name, password]) {
+                this._logIn(name, password);
+            },
+
+            logOut([all = false]) {
+
+            },
+
+            register([name, password, data = []]) {
+
+            },
+        },
     };
 
 
@@ -50,6 +68,12 @@ export class Server {
     _server = null;
     _webSocketHandler = null;
 
+    _db = null;
+    _dbFunctions = {};
+    _dbPath = '';
+    _dbSqlDir = '';
+    _dbTransactions = {};
+
     _routeDescriptors = {
         detailed: {},
         dir: {},
@@ -60,7 +84,11 @@ export class Server {
 
 
     async _callRestMethod(request) {
-        let method = this._restMethods?.[request.params.scope]?.[request.params.method];
+        // let method = this._restMethods?.[request.params.scope]?.[request.params.method];
+        let method =
+            this._restMethods?.[request.params.scope]?.[request.params.method]
+            || this.constructor._restMethods?.[request.params.scope]?.[request.params.method]
+        ;
         let responseBody = {};
 
         if (method) {
@@ -130,6 +158,34 @@ export class Server {
         }
     }
 
+    _createToken() {
+        return crypto.randomUUID();
+    }
+
+    async _defineDb() {
+        this._normalizeDbTransactions();
+        this._db = await new Db().init({
+            functions: this._dbFunctions,
+            path: this._dbPath,
+            sqlDir: this._dbSqlDir,
+            transactions: this._dbTransactions,
+        });
+    }
+
+    _logIn(name, password) {
+
+    }
+
+    _logOut(clientId, all = false) {
+
+    }
+
+    _normalizeDbTransactions() {
+        for (let k in this._dbTransactions) {
+            this._dbTransactions[k] = this._dbTransactions[k].bind(this);
+        }
+    }
+
     _normalizeWebSocketHandler() {
         for (let k in this._webSocketHandler) {
             let prop = this._webSocketHandler[k];
@@ -138,6 +194,21 @@ export class Server {
                 this._webSocketHandler[k] = prop.bind(this);
             }
         }
+    }
+
+    _register(name, password, data = []) {
+
+        return this._logIn(name, password);
+    }
+
+    _resolvePaths() {
+        this._appDir = this.resolvePath(this._appDir);
+        this._rootDir = this.resolvePath(this._rootDir);
+
+        this._dbPath = this.resolvePath(this._dbPath);
+        this._dbSqlDir = this.resolvePath(this._dbSqlDir);
+        this._pathEntry = this.resolvePath(this._pathEntry);
+        this._pathError = this.resolvePath(this._pathError);
     }
 
     _sendResponse(path, request) {
@@ -161,8 +232,12 @@ export class Server {
         return upgraded ? null : this.constructor._responses.error.clone();
     }
 
+    _verifyToken(request) {
 
-    init({
+    }
+
+
+    async init({
         appDir = undefined,
         dirCache = undefined,
         pathEntry = undefined,
@@ -186,11 +261,9 @@ export class Server {
             },
         );
 
-        this._appDir = this.resolvePath(this._appDir);
-        this._rootDir = this.resolvePath(this._rootDir);
-        this._pathEntry = this.resolvePath(this._pathEntry);
-        this._pathError = this.resolvePath(this._pathError);
+        this._resolvePaths();
         this._createRoutes();
+        await this._defineDb();
         this._normalizeWebSocketHandler();
 
         return this;
