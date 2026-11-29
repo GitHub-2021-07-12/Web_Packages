@@ -21,7 +21,7 @@ export class Db {
         this._db = new Database(this._dbPath, opts);
 
         if (!Bun.file(this._dbPath).size) {
-            this.execute(this.constructor._sqlInitKey);
+            this.executeQuery(this.constructor._sqlInitKey);
         }
     }
 
@@ -74,16 +74,23 @@ export class Db {
 
     addStatements(sql) {
         for (let k in sql) {
-            this._statements[k] = this._db.prepare(sql[k]);
+            try {
+                this._statements[k] = this._db.prepare(sql[k]);
+            }
+            catch (error) {
+                console.error('Db.addStatements');
+                console.log({error: error.message, key: k});
+                console.log();
+            }
         }
+    }
+
+    clearCache() {
+        this._db.clearQueryCache();
     }
 
     close() {
         this._db.close();
-    }
-
-    execute(sql) {
-        return this._db.query(sql).all();
     }
 
     executeQuery(key) {
@@ -92,7 +99,11 @@ export class Db {
         return query ? this._db.run(query) : null;
     }
 
-    executeStatement(key, parameters = null, asTable = false) {
+    executeQuerySql(sql) {
+        return this._db.run(sql);
+    }
+
+    executeStatement(key, params = null, asTable = false) {
         let statement = this._statements[key];
 
         if (!statement) return null;
@@ -100,10 +111,14 @@ export class Db {
         return asTable
             ? {
                 columnNames: statement.columnNames,
-                rows: statement.values(parameters),
+                rows: statement.values(params),
             }
-            : statement.all(parameters)
+            : statement.all(params)
         ;
+    }
+
+    executeStatementSql(sql) {
+        return this._db.query(sql).all();
     }
 
     executeTransaction(key, ...args) {
