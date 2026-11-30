@@ -28,42 +28,56 @@ export class Server {
         auth: {
             async logIn([name, password], request) {
                 let token = await this._logInClient(name, password);
-                let cookieDescriptors = {
-                    tokenRest: this.constructor._routeRest,
-                    tokenWebSocket: this.constructor._routeWebSocket,
-                };
 
-                for (let k in cookieDescriptors) {
-                    request.cookies.set({
-                        httpOnly: true,
-                        maxAge: this.constructor._authRecordExpiration,
-                        name: k,
-                        path: cookieDescriptors[k],
-                        value: token,
-                    });
+                if (!token) {
+                    throw new Error('verification');
                 }
+
+                this._attachToken(request, token);
 
                 return token;
             },
 
             logOut([allTokens = false], request) {
-                this._logOutClient(request.cookies.get('tokenRest'), allTokens);
+                // let loggedOut = this._logOutClient(request.cookies.get('tokenRest'), allTokens);
+                let loggedOut = this._logOutClient(request, allTokens);
+
+                if (!loggedOut) {
+                    throw new Error('verification');
+                }
+
+                this._attachToken(request);
 
                 return true;
             },
 
             async register([name, password, data = {}], request) {
-                await this._registerClient(name, password, data);
+                let registered = await this._registerClient(name, password, data);
 
-                return this._restMethods.auth.logIn([name, password], request);
+                if (!registered) {
+                    throw new Error('uniqueness');
+                }
+
+                let token = await this._logInClient(name, password);
+                this._attachToken(request, token);
+
+                return token;
             },
 
             verify([], request) {
-                this._verifyClient(request.cookies.get('tokenRest'));
+                // return !!this._verifyClient(request.cookies.get('tokenRest'));
 
-                return true;
+                // this._verifyClient(request);
+
+                // return true;
+                return !!this._verifyClient(request, true);
             },
         },
+    };
+
+    static _tokenCookieDescriptors = {
+        tokenRest: this._routeRest,
+        tokenWebSocket: this._routeWebSocket,
     };
 
 
@@ -99,7 +113,7 @@ export class Server {
 
     _db_opts = {
         functions: undefined,
-        opts: undefined,
+        cookieOpts: undefined,
         path: '',
         sqlDir: '',
         transactions: undefined,
@@ -113,6 +127,22 @@ export class Server {
         error: [],
     };
 
+
+    _attachToken(request, token = '') {
+        let cookieOpts = {
+            httpOnly: true,
+            maxAge: token ? this.constructor._authRecordExpiration : 0,
+            name: undefined,
+            path: undefined,
+            value: token,
+        }
+
+        for (let [name, path] of Object.entries(this.constructor._tokenCookieDescriptors)) {
+            cookieOpts.name = name;
+            cookieOpts.path = path;
+            request.cookies.set(cookieOpts);
+        }
+    }
 
     async _callRestMethod(request) {
         let method = this._restMethods?.[request.params.scope]?.[request.params.method];
@@ -195,9 +225,7 @@ export class Server {
     async _logInClient(name, password) {
         let client = this._db.executeStatement('getClientByName', {name})[0];
 
-        if (!client || !await Bun.password.verify(password, client.passwordHash)) {
-            throw new Error('authorization');
-        }
+        if (!client || !await Bun.password.verify(password, client.passwordHash)) return false;
 
         this._db.executeStatement('removeAuthRecordsExpired', {client_id: client.id, expiration: this.constructor._authRecordExpiration});
         let authRecordsCount = this._db.executeStatement('getAuthRecordsCount', {client_id: client.id})[0].count;
@@ -213,10 +241,12 @@ export class Server {
         return token;
     }
 
-    _logOutClient(token, allTokens = false) {
-        let client = this._verifyClient(token);
+    _logOutClient(request, allTokens = false) {
+        let client = this._verifyClient(request);
         let statementParams = allTokens ? {client_id: client.id} : {token: client.token};
         this._db.executeStatement('removeAuthRecord', statementParams);
+
+        return true;
     }
 
     _normalizeDbTransactions() {
@@ -259,10 +289,10 @@ export class Server {
             this._db.executeStatement('addClient', statementParams);
         }
         catch {
-            throw new Error('uniqueness');
+            return false;
         }
 
-        // return this._logInClient(name, password);
+        return true;
     }
 
     _resolvePaths() {
@@ -295,14 +325,22 @@ export class Server {
         return upgraded ? null : this.constructor._responses.error.clone();
     }
 
-    _verifyClient(token) {
-        let client = this._db.executeStatement('getClientByToken', {expiration: this.constructor._authRecordExpiration, token})[0];
+    // _verifyClient(token) {
+    //     return this._db.executeStatement('getClientByToken', {expiration: this.constructor._authRecordExpiration, token})[0] || false;
+    // }
 
-        if (!client) {
+    _verifyClient(request, silent = false) {
+        let statementParams = {
+            expiration: this.constructor._authRecordExpiration,
+            token: request.cookies.get('tokenRest'),
+        };
+        let client = this._db.executeStatement('getClientByToken', statementParams)[0];
+
+        if (!client && !silent) {
             throw new Error('verification');
         }
 
-        return client;
+        return client || false;
     }
 
 
