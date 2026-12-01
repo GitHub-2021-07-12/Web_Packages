@@ -39,7 +39,6 @@ export class Server {
             },
 
             logOut([allTokens = false], request) {
-                // let loggedOut = this._logOutClient(request.cookies.get('tokenRest'), allTokens);
                 let loggedOut = this._logOutClient(request, allTokens);
 
                 if (!loggedOut) {
@@ -65,11 +64,6 @@ export class Server {
             },
 
             verify([], request) {
-                // return !!this._verifyClient(request.cookies.get('tokenRest'));
-
-                // this._verifyClient(request);
-
-                // return true;
                 return !!this._verifyClient(request, true);
             },
         },
@@ -218,6 +212,8 @@ export class Server {
     }
 
     async _defineDb() {
+        // if (!this._db_opts.path) return;
+
         this._normalizeDbTransactions();
         this._db = await new Db().init(this._db_opts);
     }
@@ -320,27 +316,23 @@ export class Server {
     }
 
     _upgradeWebSocket(request) {
-        let upgraded = this._server.upgrade(request, {data: {token: request.cookies.get('tokenWebSocket')}});
+        let upgraded = this._server.upgrade(request, {data: {client: this._verifyClient(request, true)}});
 
         return upgraded ? null : this.constructor._responses.error.clone();
     }
 
-    // _verifyClient(token) {
-    //     return this._db.executeStatement('getClientByToken', {expiration: this.constructor._authRecordExpiration, token})[0] || false;
-    // }
-
     _verifyClient(request, silent = false) {
         let statementParams = {
             expiration: this.constructor._authRecordExpiration,
-            token: request.cookies.get('tokenRest'),
+            token: request.cookies.get('tokenRest') || request.cookies.get('tokenWebSocket'),
         };
-        let client = this._db.executeStatement('getClientByToken', statementParams)[0];
+        let client = this._db.executeStatement('getClientByToken', statementParams)[0] || null;
 
         if (!client && !silent) {
             throw new Error('verification');
         }
 
-        return client || false;
+        return client;
     }
 
 
@@ -382,6 +374,8 @@ export class Server {
     }
 
     resolvePath(path) {
+        if (!path) return path;
+
         path = path
             .replace(this.constructor._appDirAliasRegExp, `${this._appDir}/`)
             .replace(this.constructor._rootDirAliasRegExp, `${this._rootDir}/`)

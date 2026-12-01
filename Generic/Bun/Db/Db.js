@@ -16,13 +16,17 @@ export class Db {
 
 
     _defineDb(opts) {
-        this._db = new Database(this._dbPath, opts);
-        this._db.close();
-        this._db = new Database(this._dbPath, opts);
 
-        if (!Bun.file(this._dbPath).size) {
-            this.executeQuery(this.constructor._sqlInitKey);
-        }
+        // try {
+            // this._db = new Database(this._dbPath, opts);
+            // this._db.close();
+            this._db = new Database(this._dbPath, opts);
+
+            if (!Bun.file(this._dbPath).size) {
+                this.executeQuery(this.constructor._sqlInitKey);
+            }
+        // }
+        // catch {}
     }
 
     _defineFunctions(functionDescriptors) {
@@ -60,9 +64,12 @@ export class Db {
         });
         let storage = {};
 
-        for await (let path of pathIterator) {
-            storage[PathManager.basename(path, '.sql')] = await Bun.file(path).text();
+        try {
+            for await (let path of pathIterator) {
+                storage[PathManager.basename(path, '.sql')] = await Bun.file(path).text();
+            }
         }
+        catch {}
 
         return storage;
     }
