@@ -99,7 +99,7 @@ export class Server {
     _pathEntry = '';
     _pathError = '';
     _port = null;
-    _restMethods = {...this.constructor._restMethods};
+    _restMethods = {};
     _rootDir = '';
     _routes = {};
     _server = null;
@@ -212,7 +212,7 @@ export class Server {
     }
 
     async _defineDb() {
-        // if (!this._db_opts.path) return;
+        if (!this._db_opts.path) return;
 
         this._normalizeDbTransactions();
         this._db = await new Db().init(this._db_opts);
@@ -251,17 +251,9 @@ export class Server {
         }
     }
 
-    _normalizeRestMethods(restMethods = this._restMethods) {
-        for (let k in restMethods) {
-            let restMethod = restMethods[k];
-
-            if (restMethod instanceof Function) {
-                restMethods[k] = restMethod.bind(this);
-            }
-            else if (restMethod?.constructor == Object) {
-                this._normalizeRestMethods(restMethod);
-            }
-        }
+    _normalizeRestMethods() {
+        let restMethods = ObjectManager.extendObject(this._restMethods, this.constructor._restMethods);
+        this._restMethods = ObjectManager.copyObject(restMethods, (restMethod) => restMethod?.bind?.(this));
     }
 
     _normalizeWebSocketHandler() {

@@ -25,24 +25,53 @@ export class ObjectManager {
         Object.defineProperties(TargetClass.prototype, propDescriptors);
     }
 
-    static extendObject(object, prototype) {
+    static copyObject(object, transformer = null) {
         let objectConstructor = object?.constructor;
-
-        if (
-            objectConstructor != prototype?.constructor
-            || objectConstructor != Array && objectConstructor != Object
-        ) return object;
-
-        let objectExtended = null;
+        let objectCopy = object;
 
         if (objectConstructor == Array) {
-            objectExtended = [...prototype, ...object];
-        }
-        else {
-            objectExtended = {...prototype};
+            objectCopy = [];
 
-            for (let key of Object.keys(object)) {
-                objectExtended[key] = this.extendObject(object[key], prototype[key]);
+            for (let i = 0; i < object.length; i++) {
+                let value = this.copyObject(object[i], transformer);
+
+                if (value === undefined) continue;
+
+                objectCopy.push(value);
+            }
+        }
+        else if (objectConstructor == Object) {
+            objectCopy = {};
+
+            for (let k in object) {
+                let value = this.copyObject(object[k], transformer);
+
+                if (value === undefined) continue;
+
+                objectCopy[k] = value;
+            }
+        }
+        else if (transformer) {
+            objectCopy = transformer(object);
+        }
+
+        return objectCopy;
+    }
+
+    static extendObject(object, prototype) {
+        let objectConstructor = object?.constructor;
+        let objectExtended = object;
+
+        if (objectConstructor == prototype?.constructor) {
+            if (objectConstructor == Array) {
+                objectExtended = [...prototype, ...object];
+            }
+            else if (objectConstructor == Object) {
+                objectExtended = {...prototype};
+
+                for (let key of Object.keys(object)) {
+                    objectExtended[key] = this.extendObject(object[key], prototype[key]);
+                }
             }
         }
 
