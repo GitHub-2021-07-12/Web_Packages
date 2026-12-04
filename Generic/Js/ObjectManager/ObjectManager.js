@@ -16,13 +16,13 @@ export class ObjectManager {
         return (propValue === undefined ? object[propName] : object[propName] === propValue) && Object.hasOwn(object, propName);
     }
 
-    static copyClass(TargetClass, SourceClass) {
-        let propDescriptors = Object.getOwnPropertyDescriptors(SourceClass.prototype);
-        let propDescriptorsStatic = Object.getOwnPropertyDescriptors(SourceClass);
+    static copyClass(targetClass, sourceClass) {
+        let propDescriptors = Object.getOwnPropertyDescriptors(sourceClass.prototype);
+        let propDescriptorsStatic = Object.getOwnPropertyDescriptors(sourceClass);
         delete propDescriptorsStatic.prototype;
 
-        Object.defineProperties(TargetClass, propDescriptorsStatic);
-        Object.defineProperties(TargetClass.prototype, propDescriptors);
+        Object.defineProperties(targetClass, propDescriptorsStatic);
+        Object.defineProperties(targetClass.prototype, propDescriptors);
     }
 
     static copyObject(object, transformer = null) {
@@ -159,7 +159,7 @@ export class ObjectManager {
         return inited;
     }
 
-    static mix(Class, ...mixins) {
+    static mix(class_, ...mixins) {
         for (let mixin of mixins) {
             if (!(mixin instanceof Array)) {
                 mixin = [mixin, 1];
@@ -167,13 +167,13 @@ export class ObjectManager {
 
             let prototypeChain = this.getPrototypeChain(...mixin).reverse();
 
-            for (let Prototype of prototypeChain) {
-                Class = class Mixin extends Class {};
-                this.copyClass(Class, Prototype);
+            for (let prototype of prototypeChain) {
+                class_ = class Mixin extends class_ {};
+                this.copyClass(class_, prototype);
             }
         }
 
-        return Class;
+        return class_;
     }
 
     static setProp(object, path, value) {

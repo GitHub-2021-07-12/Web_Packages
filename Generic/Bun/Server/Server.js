@@ -221,7 +221,7 @@ export class Server {
     async _logInClient(name, password) {
         let client = this._db.executeStatement('getClientByName', {name})[0];
 
-        if (!client || !await Bun.password.verify(password, client.passwordHash)) return false;
+        if (!client || !await Bun.password.verify(password, client.passwordHash)) return null;
 
         this._db.executeStatement('removeAuthRecordsExpired', {client_id: client.id, expiration: this.constructor._authRecordExpiration});
         let authRecordsCount = this._db.executeStatement('getAuthRecordsCount', {client_id: client.id})[0].count;

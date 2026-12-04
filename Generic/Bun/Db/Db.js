@@ -16,17 +16,11 @@ export class Db {
 
 
     _defineDb(opts) {
+        this._db = new Database(this._dbPath, opts);
 
-        // try {
-            // this._db = new Database(this._dbPath, opts);
-            // this._db.close();
-            this._db = new Database(this._dbPath, opts);
-
-            if (!Bun.file(this._dbPath).size) {
-                this.executeQuery(this.constructor._sqlInitKey);
-            }
-        // }
-        // catch {}
+        if (!Bun.file(this._dbPath).size) {
+            this.executeQuery(this.constructor._sqlInitKey);
+        }
     }
 
     _defineFunctions(functionDescriptors) {
