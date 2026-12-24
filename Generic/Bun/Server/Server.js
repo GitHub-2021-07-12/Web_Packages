@@ -182,13 +182,6 @@ export class Server {
             [this.normalizePath(this.constructor._routeWebSocket)]: this._upgradeWebSocket.bind(this),
         };
 
-        for (let k in routesDir) {
-            this._routes[k] = {
-                dir: this.resolvePath(routesDir[k]),
-                statCache: this._dirCache,
-            };
-        }
-
         for (let routeEmpty of this._routeDescriptors.empty || []) {
             this._routes[this.normalizePath(routeEmpty)] = this.constructor._responses.empty;
         }
@@ -201,9 +194,16 @@ export class Server {
             this._routes[this.normalizePath(routeError)] = sendResponseError;
         }
 
+        for (let k in routesDir) {
+            this._routes[k] = {
+                dir: this.resolvePath(routesDir[k]),
+                statCache: this._dirCache,
+            };
+        }
+
         for (let k in this._routeDescriptors.detailed) {
             let prop = this._routeDescriptors.detailed[k];
-            this._routes[k] = prop instanceof Function ? prop.bind(this) : prop;
+            this._routes[this.normalizePath(k)] = prop instanceof Function ? prop.bind(this) : prop;
         }
     }
 
@@ -212,13 +212,15 @@ export class Server {
     }
 
     async _defineDb() {
-        if (!this._db_opts.path) return;
+        if (!this._db_opts?.path) return;
 
         this._normalizeDbTransactions();
         this._db = await new Db().init(this._db_opts);
     }
 
     async _logInClient(name, password) {
+        if (!this._db) return null;
+
         let client = this._db.executeStatement('getClientByName', {name})[0];
 
         if (!client || !await Bun.password.verify(password, client.passwordHash)) return null;
@@ -238,6 +240,8 @@ export class Server {
     }
 
     _logOutClient(request, allTokens = false) {
+        if (!this._db) return false;
+
         let client = this._verifyClient(request);
         let statementParams = allTokens ? {client_id: client.id} : {token: client.token};
         this._db.executeStatement('removeAuthRecord', statementParams);
@@ -267,6 +271,8 @@ export class Server {
     }
 
     async _registerClient(name, password, data = {}) {
+        if (!this._db) return false;
+
         let statementParams = {
             ...data,
             name,
@@ -293,18 +299,22 @@ export class Server {
     }
 
     _sendResponse(path, request) {
-        if (request.url.includes('//www.')) {
-            return Response.redirect(request.url.replace('//www.', '//'), 301);
-        }
-        else {
-            let file = Bun.file(path);
-            let response = file.lastModified == request.headers.get('if-none-match')
-                ? this.constructor._responses.notModified.clone()
-                : new Response(file, {headers: {'etag': file.lastModified}})
-            ;
+        return this._sendResponseRedirect(request) || this._sendResponseFile(path, request);
+    }
 
-            return response;
-        }
+    _sendResponseFile(path, request) {
+        let file = Bun.file(path);
+
+        return file.lastModified == request.headers.get('if-none-match')
+            ? this.constructor._responses.notModified.clone()
+            : new Response(file, {headers: {'etag': file.lastModified}})
+        ;
+    }
+
+    _sendResponseRedirect(request) {
+        if (!request.url.includes('//www.')) return null;
+
+        return Response.redirect(request.url.replace('//www.', '//'), 301);
     }
 
     _upgradeWebSocket(request) {
@@ -314,6 +324,8 @@ export class Server {
     }
 
     _verifyClient(request, silent = false) {
+        if (!this._db) return null;
+
         let statementParams = {
             expiration: this.constructor._authRecordExpiration,
             token: request.cookies.get('tokenRest') || request.cookies.get('tokenWebSocket'),

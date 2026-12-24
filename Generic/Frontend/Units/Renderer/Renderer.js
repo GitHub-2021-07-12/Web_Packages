@@ -77,8 +77,9 @@ export class Renderer extends EventTarget {
         this._active = false;
         Executor.cancelRendering(this._renderLoopedBinded);
 
-        if (pause && this._getRenderCondition()) return;
-
-        EventManager.dispatchEvent(this, 'stop');
+        if (!pause) {
+            EventManager.dispatchEvent(this, 'stop', {elapsedTime: this._elapsedTime});
+            this._elapsedTime = 0;
+        }
     }
 }

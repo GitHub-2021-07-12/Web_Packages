@@ -26,27 +26,27 @@
         writing-mode: inherit !important;
 
 
-        &:not(:has(:has-slotted)) {
-            visibility: hidden !important;
-        }
+        /* &:not(:has(:has-slotted)) { */
+        /*     visibility: hidden !important; */
+        /* } */
     }
 
 
     #frameCurrent[part] {
         :host([_flipDirection='-1']) & {
-            animation-name: toEnd;
+            animation-name: _Slider_toEnd;
         }
         :host([_flipDirection='1']) & {
-            animation-name: toStart;
+            animation-name: _Slider_toStart;
         }
     }
 
     #frameNext[part] {
         :host([_flipDirection='-1']) & {
-            animation-name: fromStart;
+            animation-name: _Slider_fromStart;
         }
         :host([_flipDirection='1']) & {
-            animation-name: fromEnd;
+            animation-name: _Slider_fromEnd;
         }
         :host(:not([_flipDirection])) & {
             display: none !important;
@@ -54,7 +54,7 @@
     }
 
 
-    @keyframes fromStart {
+    @keyframes _Slider_fromStart {
         from {
             inset-inline-start: -100%;
         }
@@ -64,7 +64,7 @@
         }
     }
 
-    @keyframes fromEnd {
+    @keyframes _Slider_fromEnd {
         from {
             inset-inline-start: 100%;
         }
@@ -74,7 +74,7 @@
         }
     }
 
-    @keyframes toStart {
+    @keyframes _Slider_toStart {
         from {
             inset-inline-start: 0;
         }
@@ -84,7 +84,7 @@
         }
     }
 
-    @keyframes toEnd {
+    @keyframes _Slider_toEnd {
         from {
             inset-inline-start: 0;
         }

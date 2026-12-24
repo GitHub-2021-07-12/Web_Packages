@@ -63,7 +63,7 @@ export class ScrollArea extends GestureArea {
             },
 
             flick: function () {
-                if (this._pointer._velocity.length < this.velocityMin || !this._pointer.checkCapture()) return;
+                if (!this._pointer.checkCapture()) return;
 
                 this._velocity.setVector(this._pointer._velocity).invert().toRangeLength(-this.velocityMax, this.velocityMax);
                 this._acceleration.setVector(this._velocity).setLength(this.acceleration);
@@ -174,11 +174,6 @@ export class ScrollArea extends GestureArea {
             default: Infinity,
             range: [0, Infinity],
         },
-
-        velocityMin: {
-            default: 0,
-            range: [0, Infinity],
-        },
     };
 
 
@@ -253,7 +248,7 @@ export class ScrollArea extends GestureArea {
 
     _renderer_getRenderCondition() {
         return (
-            this._velocity.length >= this.velocityMin
+            !!this._velocity.length
             && (Common.inRange(this.scrollX, 0, this._scrollWidth) || Common.inRange(this.scrollY, 0, this._scrollHeight))
             && (this._acceleration.isZero() || this._velocity.getCos(this._acceleration) > 0)
         );

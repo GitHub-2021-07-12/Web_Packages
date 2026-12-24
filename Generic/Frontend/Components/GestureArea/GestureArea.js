@@ -9,9 +9,7 @@ export class GestureArea extends Component {
     static _Pointer = class {
         static _exclusiveCaptors = new Map();
         static _idsCaptured = new Set();
-
-
-        static pointsCountMax = 4;
+        static _pointsCountMax = 4;
 
 
         __rectInitial = null;
@@ -69,7 +67,17 @@ export class GestureArea extends Component {
             };
         }
 
-        _defineVelocity() {
+
+        _calcVelocity() {
+            this._points.push({
+                position: this._positionOuter.clone(),
+                timeStamp: this._timeStamp,
+            });
+
+            if (this._points.length > this.constructor._pointsCountMax) {
+                this._points.shift();
+            }
+
             let pointFirst = this._points[0];
             let pointLast = this._points.at(-1);
             let dt = (pointLast?.timeStamp - pointFirst?.timeStamp) / 1e3;
@@ -93,16 +101,16 @@ export class GestureArea extends Component {
             this._positionDelta.set(0);
         }
 
-        _updatePoints() {
-            this._points.push({
-                position: this._positionOuter.clone(),
-                timeStamp: this._timeStamp,
-            });
+        // _updatePoints() {
+        //     this._points.push({
+        //         position: this._positionOuter.clone(),
+        //         timeStamp: this._timeStamp,
+        //     });
 
-            if (this._points.length > this.constructor.pointsCountMax) {
-                this._points.shift();
-            }
-        }
+        //     if (this._points.length > this.constructor._pointsCountMax) {
+        //         this._points.shift();
+        //     }
+        // }
 
         _updatePositions(event) {
             if (this._component.vertical) {
@@ -197,8 +205,7 @@ export class GestureArea extends Component {
 
             if (!this._shifted) return;
 
-            this._updatePoints();
-            this._defineVelocity();
+            this._calcVelocity();
             this._positionDeltaModified.setVector(this._positionDelta);
 
             if (this._component.axis == 'x') {
@@ -515,7 +522,7 @@ export class GestureArea extends Component {
         },
 
         flickVelocityMin: {
-            default: 100,
+            default: 400,
             range: [0, Infinity],
         },
 
@@ -660,12 +667,12 @@ export class GestureArea extends Component {
     _tapsCount = 0;
 
 
-    _addPointer(pointerEvent) {
+    _addPointer(event) {
         if (this._pointer && !this.multiPoint) {
             this._deletePointer(this._pointer);
         }
 
-        this._pointer = new this.constructor._Pointer(this, pointerEvent);
+        this._pointer = new this.constructor._Pointer(this, event);
         this._pointers.set(this._pointer._id, this._pointer);
         this._pointer.capture(false);
     }
@@ -877,5 +884,15 @@ export class GestureArea extends Component {
         }
 
         this._tapPrevTimeStamp = pointer._timeStamp;
+    }
+
+
+    reset() {
+        this._active = false;
+        this._eventHandlers.host.pointermove.disabled = true;
+
+        for (let pointer of this._pointers.values()) {
+            this._deletePointer(pointer);
+        }
     }
 }

@@ -17,10 +17,10 @@ export class AnimationManager extends Renderer {
 
     _animations = new Set();
     _durationDefault = 0;
-    _eventHandlers = new Map();
+    _elements = new Set();
 
 
-    gain = 1;
+    speedFactor = 1;
 
 
     get direction() {
@@ -83,8 +83,11 @@ export class AnimationManager extends Renderer {
     }
 
     _render() {
-        this.progress += this._dt * 1e3 / this.duration * this.direction * this.gain;
+        this.progress += this._dt * 1e3 / this.duration * this.direction * this.speedFactor;
+        this._renderExtra();
     }
+
+    _renderExtra() {}
 
     _updateProgress() {
         for (let animation of this._animations) {
@@ -93,17 +96,14 @@ export class AnimationManager extends Renderer {
     }
 
 
-    addElement(element, eventHandlerDescriptors = null) {
-        let eventHandlers = EventManager.createEventHandlers({
-            context: element,
-            eventHandlerDescriptors,
-            eventTarget: this,
-        });
-        this._eventHandlers.set(element, eventHandlers);
+    addElements(elements) {
+        for (let element of elements) {
+            this._elements.add(element);
+        }
     }
 
     clear() {
-        EventManager.dispatchEvent(this, 'clearing');
+        EventManager.dispatchEvent(this, 'clean');
 
         for (let animation of this._animations) {
             animation.cancel();
@@ -112,23 +112,28 @@ export class AnimationManager extends Renderer {
         this._animations.clear();
     }
 
-    deleteElement(element) {
-        let eventHandlers = this._eventHandlers.get(element);
-        EventManager.applyEventHandlers(eventHandlers, null);
-        this._eventHandlers.delete(element);
+    deleteElements(elements) {
+        for (let element of elements) {
+            this._elements.delete(element);
+        }
     }
 
     init({
         direction = undefined,
         duration = undefined,
-        gain = undefined,
+        renderExtra = undefined,
+        speedFactor = undefined,
+        sync = undefined,
     } = {}) {
         ObjectManager.assignProps(
             this,
             {
+                _renderExtra: renderExtra,
+
                 direction,
                 duration,
-                gain,
+                speedFactor,
+                sync,
             },
         );
 
@@ -138,9 +143,9 @@ export class AnimationManager extends Renderer {
     prepare() {
         this._durationDefault = 0;
         this.clear();
-        EventManager.dispatchEvent(this, 'preparing');
+        EventManager.dispatchEvent(this, 'preparation');
 
-        for (let element of this._eventHandlers.keys()) {
+        for (let element of this._elements) {
             let animations = element.getAnimations();
 
             for (let animation of animations) {
@@ -166,10 +171,22 @@ export class AnimationManager extends Renderer {
     }
 
     start(resume = false) {
+        if (this._active) return;
+
         if (!resume) {
             this.progress = +(this.direction < 0);
         }
 
         super.start(resume);
+    }
+
+    stop(pause = false) {
+        if (!this._active) return;
+
+        super.stop(pause);
+
+        if (!pause) {
+            this.progress = +(this.direction < 0);
+        }
     }
 }

@@ -13,116 +13,78 @@ export class Slider extends GestureArea {
 
     static _eventHandlerDescriptors = {
         animationManager: {
-            stop: function () {
-                this._flickDirection = 0;
-                this._flickVelocity = 0;
-                this._flipDirection = undefined;
-                this._flipProgressExcess = 0;
-                this._frameCurrentIndex = this.index;
-                this._frameNextIndex = undefined;
-                this._animationManager.direction = 1;
-                this._animationManager.progress = 0;
-                this._animationManager.clear();
+            // stop: function () {
+            stop: function (event) {
 
-                if (this._fields.index._valueQueued != undefined) {
-                    this.index = this._fields.index._valueQueued;
-
-                    return;
-                }
-
-                this._animationManager.duration = 0;
+                // console.log(this._animationManager._elapsedTime, event.detail.elapsedTime)
+                this.reset();
             },
         },
 
         host: {
             capture: function () {
+                this._velocity = 0;
                 this._animationManager.stop(true);
 
-                if (this.children.length < 2) return;
+                if (this.children.length < this.looped + 1) return;
 
                 this._pointer.capture();
 
                 if (!this._pointer.checkCapture()) return;
 
-                this._flipProgressExcess = this._animationManager.progress * -this._flipDirection;
+                this._frameCurrentIndex ??= this.index;
+
+                this._indexLinear = this._frameCurrentIndex;
+                this._flipProgress = this._indexLinear + this._animationManager.progress * this._flipDirection;
             },
 
             flick: function (event) {
                 if (event.target != this || !this._pointer.checkCapture()) return;
 
-                this._pointer._Slider_flicked = true;
-                let velocityAbs = Math.abs(this._pointer._velocity.x);
-
-                if (!this._flickDirection && velocityAbs < this.flipVelocityThreshold) return;
-
-                let flickDirection = Math.sign(this._pointer._velocity.x);
-                this._flickVelocity = velocityAbs + (flickDirection == this._flickDirection ? this._flickVelocity : 0);
-                this._flickDirection = flickDirection;
+                this._velocity = this._pointer._velocity.length * this.swipeFactor;
             },
 
             release: function (event) {
                 if (event.target != this || !this._pointer.checkCapture()) return;
 
-                if (this._frameNextIndex != undefined) {
-                    if (this._flickDirection && this._pointer._Slider_flicked) {
-                        this.index =
-                            this._flickDirection == this._flipDirection
-                                ? this._frameCurrentIndex - (this._animationManager.direction < 0 ? this._flipDirection : 0)
-                                : this._frameNextIndex + (this.index == this._frameNextIndex ? this._flipDirection : 0)
-                        ;
-                    }
-                    else {
-                        let swipeDirection = Math.sign(this._pointer._positionDeltaModified.x);
-                        this.index =
-                            (this._flickDirection ? this._flipDirection == swipeDirection : this._animationManager.progress < this.flipProgressThreshold)
-                                ? this._frameCurrentIndex
-                                : this._frameNextIndex
-                        ;
-                    }
-                }
-                else {
-                    this.index = this._frameCurrentIndex;
-                }
+                // this.index = this._frameCurrentIndex;
+                // this.index = this._frameNextIndex;
+                this._velocity = Math.min(this._velocity, this.velocityMax);
+                // this._animationManager.start(true);
 
-                this._animationManager.duration = Common.toRange(
-                    this._sizeInline / this._flickVelocity * 1e3,
-                    Math.min(this.flipDurationMin, this._animationManager._durationDefault),
-                    this._animationManager._durationDefault,
-                );
-                this._animationManager.start(true);
+                // console.log(this._velocity, this._pointer._velocity.length)
+
+                // if (this._velocity) {
+                //     this.index = this._frameNextIndex;
+                // }
+                // else {
+                //     this.index = this._animationManager.progress > this.flipProgressThreshold ? this._frameNextIndex : this._frameCurrentIndex;
+                // }
+
+                this.index = this._velocity || this._animationManager.progress > this.flipProgressThreshold
+                    ? this._frameNextIndex
+                    : this._frameCurrentIndex
+                ;
             },
 
             swipe: function (event) {
                 if (event.target != this || !this._pointer.checkCapture()) return;
 
-                let flipProgress = -this._pointer._positionDeltaModified.x / this._sizeInline - this._flipProgressExcess;
-                let frameNextUpdate = false;
+                let flipProgress = this._flipProgress - this._pointer._positionDeltaModified.x / this._sizeInline;
 
                 if (!this.looped) {
-                    flipProgress = Common.toRange(flipProgress, ...this._flipProgressRange);
+                    let elastic = Math.min(this.elastic, this._fields.elastic.constructor._range[1] - 1e-9);
+                    flipProgress = Common.toRange(flipProgress, -elastic, (this.children.length - 1) + elastic);
                 }
 
-                let flipProgressTruncated = Math.trunc(flipProgress);
+                let flipProgressDelta = flipProgress - this._indexLinear;
+                this._flipDirection = Math.sign(flipProgressDelta);
+                this._indexLinear += Math.trunc(Math.abs(flipProgressDelta)) * this._flipDirection;
+                this._frameCurrentIndex = this._indexLinear;
+                this._frameNextIndex = this._frameCurrentIndex + this._flipDirection;
+                this._animationManager.progress = Math.abs(flipProgressDelta % 1);
 
-                if (flipProgressTruncated) {
-                    flipProgress -= flipProgressTruncated;
-                    frameNextUpdate = true;
-                    this._flipProgressExcess += flipProgressTruncated;
-                    this._frameCurrentIndex = this._frameNextIndex ?? this._frameCurrentIndex;
-                }
-
-                let flipDirection = Math.sign(flipProgress);
-
-                if (flipDirection != this._flipDirection) {
-                    frameNextUpdate = true;
-                    this._flipDirection = flipDirection;
-                }
-
-                this._animationManager.progress = flipProgress * this._flipDirection;
-
-                if (frameNextUpdate) {
-                    this._frameNextIndex = this._frameCurrentIndex + this._flipDirection;
-                }
+                console.log(flipProgress, this._indexLinear, flipProgressDelta)
             },
         },
     };
@@ -132,6 +94,8 @@ export class Slider extends GestureArea {
             default: 0,
 
             updateAfter() {
+                if (this._value == this._valuePrev) return;
+
                 this._elements.root.inert = !!this._value;
                 this._component._animationManager.prepare();
             },
@@ -152,16 +116,9 @@ export class Slider extends GestureArea {
             }
         },
 
-        elasticThreshold: {
+        elastic: {
             default: 0,
             range: [0, 1],
-        },
-
-        flipDurationMin: {
-            cssPropFactor: 1e3,
-            cssPropUnit: 'ms',
-            default: 200,
-            range: [0, Infinity],
         },
 
         flipProgressThreshold: {
@@ -169,8 +126,8 @@ export class Slider extends GestureArea {
             range: [0, 1],
         },
 
-        flipVelocityThreshold: {
-            default: 0,
+        friction: {
+            default: 10,
             range: [0, Infinity],
         },
 
@@ -179,52 +136,56 @@ export class Slider extends GestureArea {
             static _externalFlag = true;
 
 
-            _valueQueued = undefined;
-            _valueRaw = undefined;
+            // _valueRaw = undefined;
 
 
             _updateAfter() {
-                if (
-                    this._component._frameCurrentIndex == undefined
-                    || !(this._component._flipDirection || this._component.implicitFlipping)
-                ) {
-                    this._component._frameCurrentIndex = this._value;
-                }
-                else if (!this._component._flipDirection) {
-                    this._component._flipDirection =
-                        ((this._component.looped ? this._valueRaw ?? this._value : this._value) - this._component._frameCurrentIndex)
-                        % this._component.children.length
-                    ;
-                    this._component._frameNextIndex = this._value;
-                }
-                else if (this._value == this._component._frameCurrentIndex || this._value == this._component._frameNextIndex) {
-                    this._component._animationManager.direction = this._value == this._component._frameCurrentIndex ? -1 : 1;
-                }
+                // this._component._frameCurrentIndex = this._value;
 
-                if (this._valuePrev == undefined) return;
+                // console.log(this._value)
 
-                this._valueRaw = undefined;
-                this._component._animationManager.start(true);
+
             }
 
             _updateBefore() {
-                this._valueRaw = this._valueSimple;
+                // this._valueRaw = this._valueSimple;
+                // this._valueRaw = this._valueSimple;
                 this._valueSimple = this._component._processIndex(this._valueSimple);
+                // let value = this._component._processIndex(this._valueSimple);
+
+                // if (value) {
+
+                // }
+
+                // if (this._component._flipDirection) {
+
+                // }
+                // else if (this._component.implicitFlipping) {
+                //     this._component._flipDirection = this._valueSimple - this._value;
+                //     this._component._frameNextIndex = this._valueSimple;
+                //     this._component._animationManager.start();
+                // }
+                // else {
+                //     this._component._frameCurrentIndex = this._valueSimple;
+                // }
 
                 if (
                     this._component._flipDirection
-                    && this._component._frameCurrentIndex != undefined
                     && this._valueSimple != this._component._frameCurrentIndex
                     && this._valueSimple != this._component._frameNextIndex
                 ) {
-                    this._valueQueued = this._valueSimple;
+                    this._component._indexQueued = this._valueSimple;
                     this._valueSimple = undefined;
-                    this._component._animationManager.duration = Math.min(this._component.flipDurationMin, this._component._animationManager._durationDefault);
                 }
                 else {
-                    this._valueQueued = undefined;
+                    this._component._indexQueued = undefined;
                 }
             }
+        },
+
+        velocityMax: {
+            default: Infinity,
+            range: [0, Infinity],
         },
     };
 
@@ -242,14 +203,18 @@ export class Slider extends GestureArea {
     __frameNextIndex = undefined;
 
 
-    _animationManager = new AnimationManager();
-    _flickDirection = 0;
-    _flickVelocity = 0;
-    _flipProgressExcess = 0;
-    _flipProgressRange = [];
+    _flipProgress = 0;
+    _indexLinear = undefined;
+    _indexQueued = undefined;
     _mutationObserver = new MutationObserver(this._mutationObserver_callback.bind(this));
     _resizeObserver = new ResizeObserver(this._resizeObserver_callback.bind(this));
     _sizeInline = 0;
+    _velocity = 0;
+
+    _animationManager = new AnimationManager().init({
+        renderExtra: this._renderer_renderExtra.bind(this),
+        sync: true,
+    });
 
 
     get _frameCurrentIndex() {
@@ -258,7 +223,6 @@ export class Slider extends GestureArea {
     set _frameCurrentIndex(frameCurrentIndex) {
         this.__frameCurrentIndex = this._processIndex(frameCurrentIndex);
         this._assignFrame(this._elements.slotCurrent, this._frameCurrentIndex);
-        this._defineFlipProgressRange();
     }
 
     get _frameNextIndex() {
@@ -271,28 +235,29 @@ export class Slider extends GestureArea {
     }
 
 
+    get values() {
+        return this.__values;
+    }
+    set values(values) {
+        this.__values = values;
+        this.reset();
+    }
+
+
     _assignFrame(frame, frameIndex) {
         let element = this.children[frameIndex];
         element ? frame.assign(element) : frame.assign();
     }
 
-    _defineFlipProgressRange() {
-        let elasticThreshold = Math.min(this.elasticThreshold, 1 - 1e-9);
-        this._flipProgressRange[0] = -this._frameCurrentIndex - elasticThreshold;
-        this._flipProgressRange[1] = -this._frameCurrentIndex + elasticThreshold + (this.children.length - 1);
-    }
-
     _init() {
-        this._animationManager.sync = true;
-        this._animationManager.addElement(this._elements.frameCurrent);
-        this._animationManager.addElement(this._elements.frameNext);
+        this._animationManager.addElements([this._elements.frameCurrent, this._elements.frameNext]);
         this._mutationObserver.observe(this, {childList: true});
         EventManager.applyEventHandlers(this._eventHandlers.animationManager, this._animationManager);
     }
 
     _mutationObserver_callback() {
         this._animationManager.stop();
-        this._frameCurrentIndex = undefined;
+        // this._frameCurrentIndex = undefined;
         this.refreshField('index');
     }
 
@@ -304,20 +269,30 @@ export class Slider extends GestureArea {
         return f(index, 0, this.children.length - 1);
     }
 
+    _renderer_renderExtra() {
+        // this._velocity = Math.max(0, this._velocity - this.friction);
+        // this._animationManager.speedFactor = Math.max(1, this._velocity / this.flickVelocityMin);
+        this._animationManager.speedFactor = Math.max(1, this._animationManager.speedFactor / 0.9);
+        this._animationManager.speedFactor = this._velocity / this.flickVelocityMin || 1;
+
+        // console.log(this._velocity)
+    }
+
     _resizeObserver_callback() {
         this._refreshAuto();
     }
 
 
-    bindElements(elements) {
-        this._animationManager.addElements(elements);
-    }
-
     refresh() {
         this._sizeInline = this.getSize('inline');
     }
 
-    unbindElements(elements) {
-        this._animationManager.deleteElements(elements);
+    reset() {
+        super.reset();
+
+        this._flipDirection = undefined;
+        this._flipProgress = 0;
+        this._frameCurrentIndex = this.index;
+        this._frameNextIndex = undefined;
     }
 }

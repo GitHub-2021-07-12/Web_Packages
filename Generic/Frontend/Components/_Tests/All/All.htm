@@ -6,8 +6,8 @@
         <meta charset='utf-8' content='user-scalable=no, width=720' name='viewport'>
         <title>All</title>
 
-        <!-- <link Component_styleSheet href='/Packages/Generic/Frontend/Themes/Main/Main.css' rel='styleSheet'> -->
-        <link Component_styleSheet href='/Packages/Generic/Frontend/Themes/Main/Main.bundle.css' rel='styleSheet'>
+        <link Component_styleSheet href='/Packages/Generic/Frontend/Themes/Main/Main.css' rel='styleSheet'>
+        <!-- <link Component_styleSheet href='/Packages/Generic/Frontend/Themes/Main/Main.bundle.css' rel='styleSheet'> -->
 
         <style>
             * {
@@ -170,11 +170,18 @@
             x-slider {
                 --Component_autoRefresh: true;
                 --Slider_flipDurationMin: 1s;
+                /* --Slider_flipDurationMin: 0; */
                 --Slider_implicitFlipping: true;
+                --Slider_looped: true;
 
                 background: var(--colorLightDim);
-                overflow: initial;
+                border: #000 solid 1px;
+                /* overflow: initial; */
 
+
+                *:defined {
+                    animation: fromStart var(--transitionSlow);
+                }
 
                 &::part(frame) {
                     animation-duration: 2s;
@@ -185,7 +192,7 @@
                 }
 
                 div {
-                    border: #000 solid 1px;
+                    background: #0f01;
                     display: grid;
                     font: 150px 'Arial';
                     place-items: center;
@@ -254,8 +261,8 @@
         </style>
 
         <script type='module'>
-            // import * as generic from '/$/Packages/Generic/Generic.js';
-            import * as generic from '/$/Packages/Generic/Generic.bundle.js';
+            import * as generic from '/$/Packages/Generic/Generic.js';
+            // import * as generic from '/$/Packages/Generic/Generic.bundle.js';
 
 
             window.frontend = generic.frontend;

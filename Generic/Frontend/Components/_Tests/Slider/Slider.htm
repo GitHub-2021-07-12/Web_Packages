@@ -10,124 +10,95 @@
 
         <style>
             body {
-                padding: 10px;
                 user-select: none;
-            }
-
-            x-draggable {
-                background: var(--backgroundBackBright);
-                left: 0;
-                position: relative;
-                width: fit-content;
-
-
-                &[a] {
-                    transition: left 1s ease-in-out;
-                }
             }
 
             x-slider {
                 --Component_autoRefresh: true;
+                --Slider_elastic: 1;
                 --Slider_flipDurationMin: 1s;
                 --Slider_implicitFlipping: true;
+                /* --Slider_index: 1; */
                 /* --Slider_looped: true; */
+                /* --GestureArea_flickVelocityMin: 1000; */
+                --GestureArea_pressDuration: 20ms;
+                /* --GestureArea_swipeFactor: 4; */
 
-                background: var(--backgroundBackBright);
+                background: var(--colorLightDim);
+                border: #000 solid 1px;
                 margin: auto;
                 overflow: initial;
 
 
                 &::part(frame) {
                     animation-duration: 2s;
-                }
-
-                &::part(frameNext) {
-                    animation-delay: 0.1s;
-                }
-
-                div {
-                    border: #000 solid 1px;
+                    background: #f001;
                     display: grid;
                     font: 150px 'Arial';
                     place-items: center;
                 }
+
+                &::part(frameNext) {
+                    /* animation-delay: 0.1s; */
+                    background: #0f01;
+                }
+                &[_flipDirection='-1']::part(frameNext) {
+                    animation-name: Slider_fromStart;
+                }
+                &[_flipDirection='1']::part(frameNext) {
+                    animation-name: Slider_fromEnd;
+                }
             }
 
 
-            :not(:defined) {
-                display: none;
+            @keyframes Slider_fromStart {
+                from {
+                    inset-block-start: -100%;
+                }
+
+                to {
+                    inset-block-start: 0;
+                }
+            }
+
+            @keyframes Slider_fromEnd {
+                from {
+                    inset-block-start: 100%;
+                }
+
+                to {
+                    inset-block-start: 0;
+                }
             }
         </style>
 
         <script type='module'>
-            import {Component} from '/$/Packages/Generic/Frontend/Components/Component/Component.js';
-
             import * as generic from '/$/Packages/Generic/Generic.js';
 
-            window.generic = generic;
 
-
-            Component.init({
-                styleSheetDescriptors: {
-                    main: '/Packages/Generic/Frontend/Themes/Main/Main.css',
-                },
-            });
-
-            await generic.frontend.components.Draggable._defined;
-            await generic.frontend.components.Slider._defined;
-
-            let draggable = document.querySelector('x-draggable');
-            let slider = document.querySelector('x-slider');
-
-            slider._animationManager.addElement(
-                draggable,
-                {
-                    // cancel: function () {
-                    //     console.log('cancel')
-
-                    //     this.removeAttribute('a');
-                    //     // this.setLeft(slider.index * 200);
-                    //     this.setLeft(slider._frameCurrentIndex * 200);
-                    // },
-
-                    clearing: function () {
-                        this.removeAttribute('a');
-                        this.setLeft(slider.index * 200);
-
-                        console.clear()
-                        // console.log('clearing', draggable.getAnimations())
-                    },
-
-                    preparing: function () {
-                        // this.setLeft(slider.index * 200);
-                        this.setAttribute('a', '');
-                        let left = slider._flipDirection ? slider._frameCurrentIndex + slider._flipDirection : slider.index;
-                        // let left = slider.index + slider._flipDirection;
-                        // let left = slider._flipDirection ? slider._frameNextIndex : slider.index;
-                        this.setLeft(left * 200);
-
-                        // console.log('preparing', draggable.getAnimations())
-                    },
-
-                    // stop: function () {
-                    //     console.log('stop')
-
-                    //     // this.removeAttribute('a');
-                    //     // this.setLeft(slider.index * 200);
-                    // },
-                },
-            );
 
         </script>
     </head>
 
     <body>
-        <x-draggable>Draggable</x-draggable>
-
-        <x-slider>
+        <x-slider index='1'>
+            <div>0</div>
             <div>1</div>
             <div>2</div>
             <div>3</div>
+        </x-slider>
+
+        <x-slider looped index='2'>
+            <div>0</div>
+            <div>1</div>
+            <div>2</div>
+            <div>3</div>
+            <!-- <div>4</div> -->
+            <!-- <div>5</div> -->
+            <!-- <div>6</div> -->
+            <!-- <div>7</div> -->
+            <!-- <div>8</div> -->
+            <!-- <div>9</div> -->
         </x-slider>
     </body>
 </html>
